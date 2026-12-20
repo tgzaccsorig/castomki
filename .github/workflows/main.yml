@@ -1,0 +1,41 @@
+name: Build plugins
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Unzip every .zip in the repo root
+        run: |
+          mkdir -p _src
+          for z in *.zip; do
+            [ -e "$z" ] || continue
+            name="$(basename "$z" .zip)"
+            mkdir -p "_src/$name"
+            unzip -o "$z" -d "_src/$name"
+          done
+
+      - name: Build every project with Maven
+        run: |
+          find _src -name pom.xml | while read -r pom; do
+            echo "=== Building $pom ==="
+            mvn -B -f "$pom" package
+          done
+
+      - name: Upload jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugins
+          path: _src/**/target/*.jar
